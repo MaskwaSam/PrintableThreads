@@ -18,10 +18,13 @@ from printable_threads import (
     coupling_pair_meshes,
     export_obj,
     export_stl_ascii,
+    hex_bolt_recess_cutter_meshes,
     mesh_edge_counts,
     radius_at_phase,
     surface_profile_points,
+    max_external_thread_offset,
     thread_dimensions,
+    threaded_hex_bolt_mesh,
     threaded_hex_nut_mesh,
     thread_mesh,
     tooth_profile_polygon,
@@ -76,6 +79,16 @@ class PrintableThreadsTest(unittest.TestCase):
         ]
         for case in cases:
             self.assert_close_to_upstream(*case)
+
+    def test_rejects_offsets_that_collapse_external_thread(self):
+        max_offset = max_external_thread_offset(3.0, 0.5)
+        self.assertGreater(max_offset, 0.0)
+        with self.assertRaises(ValueError):
+            thread_dimensions(3.0, 0.5, max_offset + 0.01, "external")
+
+    def test_rejects_internal_threads_with_nonpositive_tap_drill(self):
+        with self.assertRaises(ValueError):
+            thread_dimensions(3.0, 3.0, 0.0, "internal")
 
     def test_vendored_upstreams_have_same_v3_profiles(self):
         with open(UPSTREAM_XML, "rb") as cuban_file:
@@ -151,6 +164,57 @@ class PrintableThreadsTest(unittest.TestCase):
         self.assertEqual(nonmanifold, 0)
         self.assertGreater(len(mesh.vertices), 0)
         self.assertGreater(len(mesh.faces), 0)
+
+    def test_direct_threaded_hex_nut_rejects_entry_chamfer_without_wall(self):
+        dims = thread_dimensions(3.0, 0.5, 0.0, "internal")
+        with self.assertRaises(ValueError):
+            threaded_hex_nut_mesh(
+                dims,
+                3.0,
+                3.5,
+                outer_chamfer=0.0,
+                entry_chamfer=0.5,
+                radial_segments=48,
+                axial_segments_per_pitch=12,
+            )
+
+    def test_direct_threaded_hex_bolt_mesh_is_closed(self):
+        dims = thread_dimensions(20, 3.5, 0.2, "external")
+        mesh = threaded_hex_bolt_mesh(
+            dims,
+            thread_length=18.0,
+            head_length=10.0,
+            head_across_flats=36.0,
+            head_chamfer=1.2,
+            radial_segments=48,
+            axial_segments_per_pitch=12,
+        )
+        boundary, nonmanifold = mesh_edge_counts(mesh)
+        self.assertEqual(boundary, 0)
+        self.assertEqual(nonmanifold, 0)
+        self.assertGreater(len(mesh.vertices), 0)
+        self.assertGreater(len(mesh.faces), 0)
+
+    def test_hex_bolt_recess_cutters_are_closed(self):
+        dims = thread_dimensions(20, 3.5, 0.2, "internal")
+        cutters = hex_bolt_recess_cutter_meshes(
+            dims,
+            thread_length=18.0,
+            head_length=10.0,
+            head_across_flats=36.0,
+            head_chamfer=1.2,
+            head_clearance=0.3,
+            cutter_overrun=3.5,
+            radial_segments=48,
+            axial_segments_per_pitch=12,
+        )
+        self.assertEqual(sorted(cutters.keys()), ["head_cutter", "thread_cutter"])
+        for mesh in cutters.values():
+            boundary, nonmanifold = mesh_edge_counts(mesh)
+            self.assertEqual(boundary, 0)
+            self.assertEqual(nonmanifold, 0)
+            self.assertGreater(len(mesh.vertices), 0)
+            self.assertGreater(len(mesh.faces), 0)
 
     def test_exports_write_files(self):
         dims = thread_dimensions(12, 3.5, 0.1, "external")

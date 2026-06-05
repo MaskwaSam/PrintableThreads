@@ -1,0 +1,113 @@
+{
+  "launchers": [
+    {
+      "path": "rhino/00_RUN_PRINTABLE_THREADS.py",
+      "label": "Main NURBS/Mesh launcher",
+      "category": "launcher"
+    },
+    {
+      "path": "rhino/01_NURBS_METRIC_SCREW.py",
+      "label": "NURBS metric screw generator",
+      "category": "launcher"
+    }
+  ],
+  "direct_buttons": [
+    {
+      "path": "rhino/generate_nurbs_hex_nut.py",
+      "label": "NURBS hex nut",
+      "category": "nurbs_nut"
+    },
+    {
+      "path": "rhino/generate_hex_nut.py",
+      "label": "Compatibility alias for NURBS hex nut",
+      "category": "nurbs_nut"
+    },
+    {
+      "path": "rhino/generate_mesh_hex_nut.py",
+      "label": "Mesh hex nut",
+      "category": "mesh_nut"
+    },
+    {
+      "path": "rhino/generate_bolt.py",
+      "label": "Compatibility alias for mesh hex bolt",
+      "category": "mesh_bolt"
+    },
+    {
+      "path": "rhino/generate_mesh_bolt.py",
+      "label": "Mesh hex bolt",
+      "category": "mesh_bolt"
+    },
+    {
+      "path": "rhino/generate_nurbs_bolt.py",
+      "label": "NURBS hex bolt",
+      "category": "nurbs_bolt"
+    },
+    {
+      "path": "rhino/generate_nurbs_bolt_thread.py",
+      "label": "NURBS bolt thread only",
+      "category": "nurbs_bolt"
+    },
+    {
+      "path": "rhino/generate_bolt_cutter.py",
+      "label": "Compatibility alias for mesh bolt recess cutter",
+      "category": "mesh_cutter"
+    },
+    {
+      "path": "rhino/generate_mesh_bolt_cutter.py",
+      "label": "Mesh bolt recess cutter",
+      "category": "mesh_cutter"
+    },
+    {
+      "path": "rhino/generate_nurbs_bolt_cutter.py",
+      "label": "NURBS bolt recess cutter",
+      "category": "nurbs_cutter"
+    },
+    {
+      "path": "rhino/generate_nurbs_bolt_thread_cutter.py",
+      "label": "NURBS bolt thread cutter",
+      "category": "nurbs_cutter"
+    }
+  ],
+  "combo_scripts": [
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_only.py",
+      "label": "NURBS bolt only",
+      "category": "nurbs_bolt_combo"
+    },
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_with_nurbs_nut.py",
+      "label": "NURBS bolt with NURBS nut",
+      "category": "nurbs_bolt_combo"
+    },
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_with_mesh_nut.py",
+      "label": "NURBS bolt with mesh nut",
+      "category": "nurbs_bolt_combo"
+    },
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_with_nurbs_cutters.py",
+      "label": "NURBS bolt with NURBS cutters",
+      "category": "nurbs_bolt_combo"
+    },
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_with_both_nuts.py",
+      "label": "NURBS bolt with both nuts",
+      "category": "nurbs_bolt_combo"
+    },
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_with_nurbs_nut_and_nurbs_cutters.py",
+      "label": "NURBS bolt with NURBS nut and cutters",
+      "category": "nurbs_bolt_combo"
+    },
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_with_mesh_nut_and_nurbs_cutters.py",
+      "label": "NURBS bolt with mesh nut and cutters",
+      "category": "nurbs_bolt_combo"
+    },
+    {
+      "path": "rhino/nurbs_bolt_combos/nurbs_bolt_full_set.py",
+      "label": "Full NURBS bolt set",
+      "category": "nurbs_bolt_combo"
+    }
+  ]
+}

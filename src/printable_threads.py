@@ -9,6 +9,7 @@ ANGLE_DEGREES = 60.0
 DEFAULT_SIZES = list(range(8, 51))
 DEFAULT_PITCHES = [3.5, 5.0]
 DEFAULT_OFFSETS = [0.0, 0.1, 0.2, 0.4, 0.8]
+MINIMUM_THREAD_DIAMETER = 0.001
 
 
 def designator(value):
@@ -28,6 +29,28 @@ def class_label(offset):
 
 def basic_thread_height(pitch, angle_degrees=ANGLE_DEGREES):
     return (float(pitch) / 2.0) / math.tan(math.radians(float(angle_degrees) / 2.0))
+
+
+def basic_thread_diameters(nominal_diameter, pitch, angle_degrees=ANGLE_DEGREES):
+    nominal_diameter = float(nominal_diameter)
+    pitch = float(pitch)
+    h = basic_thread_height(pitch, angle_degrees)
+    pitch_diameter = nominal_diameter - 2.0 * (3.0 * h / 8.0)
+    minor_diameter = nominal_diameter - 2.0 * (5.0 * h / 8.0)
+    return nominal_diameter, pitch_diameter, minor_diameter
+
+
+def max_external_thread_offset(nominal_diameter, pitch, angle_degrees=ANGLE_DEGREES):
+    major, pitch_diameter, minor = basic_thread_diameters(nominal_diameter, pitch, angle_degrees)
+    return min(major, pitch_diameter, minor) - MINIMUM_THREAD_DIAMETER
+
+
+def _validate_thread_dimension_order(major_diameter, pitch_diameter, minor_diameter, gender):
+    if not major_diameter > pitch_diameter > minor_diameter > MINIMUM_THREAD_DIAMETER:
+        raise ValueError(
+            "%s thread dimensions must satisfy major > pitch > minor > 0 after offset"
+            % gender
+        )
 
 
 class ThreadDimensions(object):
@@ -101,35 +124,50 @@ def thread_dimensions(nominal_diameter, pitch, offset=0.2, gender="external", an
     if offset < 0:
         raise ValueError("offset must be zero or positive")
 
-    h = basic_thread_height(pitch, angle_degrees)
-    basic_pitch_diameter = nominal_diameter - 2.0 * (3.0 * h / 8.0)
-    basic_minor_diameter = nominal_diameter - 2.0 * (5.0 * h / 8.0)
+    basic_major_diameter, basic_pitch_diameter, basic_minor_diameter = basic_thread_diameters(
+        nominal_diameter,
+        pitch,
+        angle_degrees,
+    )
 
     if basic_minor_diameter <= 0:
         raise ValueError("pitch is too coarse for the requested nominal diameter")
 
     if gender == "external":
+        if offset > max_external_thread_offset(nominal_diameter, pitch, angle_degrees):
+            raise ValueError("offset is too large for the requested external thread")
+        major_diameter = basic_major_diameter - offset
+        pitch_dia = basic_pitch_diameter - offset
+        minor_diameter = basic_minor_diameter - offset
+        _validate_thread_dimension_order(major_diameter, pitch_dia, minor_diameter, gender)
         return ThreadDimensions(
             nominal_diameter,
             pitch,
             offset,
             gender,
-            nominal_diameter - offset,
-            basic_pitch_diameter - offset,
-            basic_minor_diameter - offset,
+            major_diameter,
+            pitch_dia,
+            minor_diameter,
             None,
             angle_degrees,
         )
 
+    tap_drill = nominal_diameter - pitch
+    if tap_drill <= MINIMUM_THREAD_DIAMETER:
+        raise ValueError("tap drill diameter must be positive for internal threads")
+    major_diameter = basic_major_diameter + offset
+    pitch_dia = basic_pitch_diameter + offset
+    minor_diameter = basic_minor_diameter + offset
+    _validate_thread_dimension_order(major_diameter, pitch_dia, minor_diameter, gender)
     return ThreadDimensions(
         nominal_diameter,
         pitch,
         offset,
         gender,
-        nominal_diameter + offset,
-        basic_pitch_diameter + offset,
-        basic_minor_diameter + offset,
-        nominal_diameter - pitch,
+        major_diameter,
+        pitch_dia,
+        minor_diameter,
+        tap_drill,
         angle_degrees,
     )
 
@@ -511,6 +549,11 @@ def threaded_hex_nut_mesh(
             (end_across_flats, float(z_min) + length),
         ]
 
+    max_inner_diameter_at_ends = dimensions.major_diameter + 2.0 * entry_chamfer
+    minimum_outer_across_flats = min(ring_across_flats for ring_across_flats, z in outer_ring_specs)
+    if max_inner_diameter_at_ends >= minimum_outer_across_flats:
+        raise ValueError("entry_chamfer leaves no wall thickness at the nut ends")
+
     turns = length / dimensions.pitch
     z_segments = max(1, int(math.ceil(turns * axial_segments_per_pitch)))
     sign = _hand_sign(hand)
@@ -568,6 +611,195 @@ def threaded_hex_nut_mesh(
 
     mesh_name = name or "%s_%s_threaded_hex_nut" % (dimensions.designation, dimensions.thread_class)
     return MeshData(mesh_name, vertices, faces)
+
+
+def threaded_hex_bolt_mesh(
+    dimensions,
+    thread_length,
+    head_length,
+    head_across_flats,
+    head_chamfer=1.0,
+    radial_segments=96,
+    axial_segments_per_pitch=48,
+    z_min=0.0,
+    hand="right",
+    origin=(0.0, 0.0, 0.0),
+    name=None,
+):
+    """Build a finished external threaded bolt with a chamfered hex head."""
+    thread_length = float(thread_length)
+    head_length = float(head_length)
+    head_across_flats = float(head_across_flats)
+    head_chamfer = float(head_chamfer)
+    radial_segments = int(radial_segments)
+    axial_segments_per_pitch = int(axial_segments_per_pitch)
+    if dimensions.gender != "external":
+        raise ValueError("threaded_hex_bolt_mesh requires external thread dimensions")
+    if thread_length <= 0:
+        raise ValueError("thread_length must be positive")
+    if head_length <= 0:
+        raise ValueError("head_length must be positive")
+    if head_across_flats <= dimensions.major_diameter:
+        raise ValueError("head_across_flats must be larger than the thread major diameter")
+    if head_chamfer < 0:
+        raise ValueError("head_chamfer must be zero or positive")
+    if radial_segments < 12:
+        raise ValueError("radial_segments must be at least 12")
+    if axial_segments_per_pitch < 8:
+        raise ValueError("axial_segments_per_pitch must be at least 8")
+
+    if head_chamfer * 2.0 >= head_length:
+        head_chamfer = 0.0
+    end_across_flats = head_across_flats - 2.0 * head_chamfer
+    head_z0 = float(z_min) - head_length
+    head_z1 = float(z_min)
+    if head_chamfer <= 0 or end_across_flats <= dimensions.major_diameter:
+        head_ring_specs = [(head_across_flats, head_z0), (head_across_flats, head_z1)]
+    else:
+        head_ring_specs = [
+            (end_across_flats, head_z0),
+            (head_across_flats, head_z0 + head_chamfer),
+            (head_across_flats, head_z1 - head_chamfer),
+            (end_across_flats, head_z1),
+        ]
+
+    turns = thread_length / dimensions.pitch
+    z_segments = max(1, int(math.ceil(turns * axial_segments_per_pitch)))
+    sign = _hand_sign(hand)
+    ox, oy, oz = origin
+    vertices = []
+    faces = []
+    head_rings = []
+
+    for ring_across_flats, z in head_ring_specs:
+        ring = []
+        for vertex in _sampled_hex_ring(ring_across_flats, z, radial_segments, origin):
+            vertices.append(vertex)
+            ring.append(len(vertices) - 1)
+        head_rings.append(ring)
+
+    shaft_rings = []
+    for j in range(z_segments + 1):
+        local_z = thread_length * float(j) / float(z_segments)
+        actual_z = float(z_min) + local_z
+        ring = []
+        for i in range(radial_segments):
+            theta = 2.0 * math.pi * float(i) / float(radial_segments)
+            phase = actual_z - sign * dimensions.pitch * theta / (2.0 * math.pi)
+            radius = radius_at_phase(dimensions, phase)
+            vertices.append((ox + radius * math.cos(theta), oy + radius * math.sin(theta), oz + actual_z))
+            ring.append(len(vertices) - 1)
+        shaft_rings.append(ring)
+
+    for ring_index in range(len(head_rings) - 1):
+        lower = head_rings[ring_index]
+        upper = head_rings[ring_index + 1]
+        for i in range(radial_segments):
+            ni = (i + 1) % radial_segments
+            faces.append((lower[i], lower[ni], upper[ni], upper[i]))
+
+    for ring_index in range(len(shaft_rings) - 1):
+        lower = shaft_rings[ring_index]
+        upper = shaft_rings[ring_index + 1]
+        for i in range(radial_segments):
+            ni = (i + 1) % radial_segments
+            faces.append((lower[i], lower[ni], upper[ni], upper[i]))
+
+    bottom_center = len(vertices)
+    vertices.append((ox, oy, oz + head_z0))
+    end_center = len(vertices)
+    vertices.append((ox, oy, oz + float(z_min) + thread_length))
+
+    bottom_head = head_rings[0]
+    top_head = head_rings[-1]
+    shaft_base = shaft_rings[0]
+    shaft_end = shaft_rings[-1]
+    for i in range(radial_segments):
+        ni = (i + 1) % radial_segments
+        faces.append((bottom_center, bottom_head[ni], bottom_head[i]))
+        faces.append((top_head[i], top_head[ni], shaft_base[ni], shaft_base[i]))
+        faces.append((end_center, shaft_end[i], shaft_end[ni]))
+
+    mesh_name = name or "%s_%s_threaded_hex_bolt" % (dimensions.designation, dimensions.thread_class)
+    return MeshData(mesh_name, vertices, faces)
+
+
+def hex_bolt_recess_cutter_meshes(
+    dimensions,
+    thread_length,
+    head_length,
+    head_across_flats,
+    head_chamfer=1.0,
+    head_clearance=0.2,
+    cutter_overrun=2.0,
+    radial_segments=96,
+    axial_segments_per_pitch=48,
+    z_min=0.0,
+    hand="right",
+    origin=(0.0, 0.0, 0.0),
+    name=None,
+):
+    """Build separate boolean cutters for a threaded hex-bolt recess.
+
+    The thread cutter uses internal thread dimensions and overlaps the head
+    pocket slightly. The head cutter is a simple chamfered hex solid. Keeping
+    them separate gives Rhino's mesh booleans fewer coplanar shoulder faces to
+    resolve than a finished bolt mesh used as a subtractive cutter.
+    """
+    thread_length = float(thread_length)
+    head_length = float(head_length)
+    head_across_flats = float(head_across_flats)
+    head_chamfer = float(head_chamfer)
+    head_clearance = float(head_clearance)
+    cutter_overrun = float(cutter_overrun)
+    radial_segments = int(radial_segments)
+    axial_segments_per_pitch = int(axial_segments_per_pitch)
+    if dimensions.gender != "internal":
+        raise ValueError("hex_bolt_recess_cutter_meshes requires internal thread dimensions")
+    if thread_length <= 0:
+        raise ValueError("thread_length must be positive")
+    if head_length <= 0:
+        raise ValueError("head_length must be positive")
+    if head_across_flats <= dimensions.major_diameter:
+        raise ValueError("head_across_flats must be larger than the thread major diameter")
+    if head_chamfer < 0 or head_clearance < 0 or cutter_overrun < 0:
+        raise ValueError("head_chamfer, head_clearance, and cutter_overrun must be zero or positive")
+    if radial_segments < 12:
+        raise ValueError("radial_segments must be at least 12")
+    if axial_segments_per_pitch < 8:
+        raise ValueError("axial_segments_per_pitch must be at least 8")
+
+    base_name = name or "%s_%s_hex_bolt_recess" % (dimensions.designation, dimensions.thread_class)
+    thread_cutter = thread_mesh(
+        dimensions,
+        thread_length + 2.0 * cutter_overrun,
+        radial_segments=radial_segments,
+        axial_segments_per_pitch=axial_segments_per_pitch,
+        z_min=float(z_min) - cutter_overrun,
+        hand=hand,
+        origin=origin,
+        name="%s_thread_cutter" % base_name,
+    )
+
+    head_cutter_length = head_length + cutter_overrun
+    head_cutter_across_flats = head_across_flats + 2.0 * head_clearance
+    if head_chamfer * 2.0 >= head_cutter_length:
+        head_chamfer = 0.0
+    if head_cutter_across_flats - 2.0 * head_chamfer <= 0:
+        head_chamfer = 0.0
+    head_cutter = chamfered_hex_prism_mesh(
+        head_cutter_length,
+        head_cutter_across_flats,
+        chamfer=head_chamfer,
+        z_min=float(z_min) - head_length - cutter_overrun,
+        origin=origin,
+        name="%s_head_cutter" % base_name,
+    )
+
+    return {
+        "thread_cutter": thread_cutter,
+        "head_cutter": head_cutter,
+    }
 
 
 def coupling_pair_meshes(

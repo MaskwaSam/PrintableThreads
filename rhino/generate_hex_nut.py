@@ -13,13 +13,7 @@ if SRC_DIR not in sys.path:
 if THIS_DIR not in sys.path:
     sys.path.insert(0, THIS_DIR)
 
-try:
-    import scriptcontext as sc
-except ImportError:
-    sc = None
-
-import printable_threads
-import rhino_printable_threads
+import generate_nurbs_hex_nut
 
 try:
     reload_module = importlib.reload
@@ -29,19 +23,12 @@ except AttributeError:
     except NameError:
         from imp import reload as reload_module
 
-printable_threads = reload_module(printable_threads)
-rhino_printable_threads = reload_module(rhino_printable_threads)
-
-from rhino_printable_threads import Rhino, create_hex_nut
+generate_nurbs_hex_nut = reload_module(generate_nurbs_hex_nut)
 
 
 def main():
-    if Rhino is None:
-        print("This script must be run inside Rhino with RunPythonScript.")
-        return
-    created = create_hex_nut()
-    sc.doc.Views.Redraw()
-    print("Created %d PrintableThreads hex nut object(s)." % len(created))
+    print("generate_hex_nut.py is a compatibility alias. Using generate_nurbs_hex_nut.py.")
+    return generate_nurbs_hex_nut.main()
 
 
 if __name__ == "__main__":
