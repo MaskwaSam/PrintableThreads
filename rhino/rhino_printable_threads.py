@@ -58,17 +58,31 @@ MESH_TOOL_OPTIONS = [
 ]
 
 
+def active_rhino_doc():
+    if Rhino is None or sc is None:
+        return None
+    doc = getattr(sc, "doc", None)
+    if doc is None:
+        doc = Rhino.RhinoDoc.ActiveDoc
+        if doc is not None:
+            sc.doc = doc
+    return doc
+
+
 def _color(r, g, b):
     return System.Drawing.Color.FromArgb(int(r), int(g), int(b))
 
 
 def ensure_model_units_mm():
-    if Rhino is None or sc is None or getattr(sc, "doc", None) is None:
+    if Rhino is None or sc is None:
         return
-    if sc.doc.ModelUnitSystem != Rhino.UnitSystem.Millimeters:
+    doc = active_rhino_doc()
+    if doc is None:
+        raise RuntimeError("PrintableThreads needs an active Rhino document.")
+    if doc.ModelUnitSystem != Rhino.UnitSystem.Millimeters:
         raise RuntimeError(
             "PrintableThreads expects millimeter model units. Current Rhino units are %s."
-            % sc.doc.ModelUnitSystem
+            % doc.ModelUnitSystem
         )
 
 

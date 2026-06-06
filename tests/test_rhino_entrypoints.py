@@ -28,6 +28,22 @@ class FakeNut:
     name = "fake_mesh_nut"
 
 
+class FakeRhinoDocument:
+    ModelUnitSystem = "Millimeters"
+
+
+class FakeRhinoForDocumentFallback:
+    class UnitSystem:
+        Millimeters = "Millimeters"
+
+    class RhinoDoc:
+        ActiveDoc = FakeRhinoDocument()
+
+
+class FakeScriptContextWithoutDoc:
+    doc = None
+
+
 class RhinoEntryPointTest(unittest.TestCase):
     def patch_module(self, **replacements):
         original = {}
@@ -67,6 +83,14 @@ class RhinoEntryPointTest(unittest.TestCase):
             result = rhino_printable_threads.create_nurbs_hex_nut()
         self.assertEqual(["fake_nurbs_nut"], result)
         self.assertEqual((24, 8), calls["samples"])
+
+    def test_model_unit_check_uses_active_doc_when_scriptcontext_doc_is_none(self):
+        FakeScriptContextWithoutDoc.doc = None
+        self.patch_module(Rhino=FakeRhinoForDocumentFallback, sc=FakeScriptContextWithoutDoc)
+
+        rhino_printable_threads.ensure_model_units_mm()
+
+        self.assertIs(FakeScriptContextWithoutDoc.doc, FakeRhinoForDocumentFallback.RhinoDoc.ActiveDoc)
 
     def test_mesh_hex_nut_entrypoint_still_uses_mesh_builder(self):
         calls = {}

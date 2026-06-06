@@ -160,7 +160,14 @@ def _assert_mesh_boolean_difference(cutters, name):
 
 def main():
     object_ids = []
+    headless_doc = None
     try:
+        if getattr(sc, "doc", None) is None and Rhino.RhinoDoc.ActiveDoc is None:
+            headless_doc = Rhino.RhinoDoc.CreateHeadless(None)
+            sc.doc = headless_doc
+            rhino_printable_threads.sc.doc = headless_doc
+        rhino_printable_threads.ensure_model_units_mm()
+
         meshes = coupling_pair_meshes(
             12.0,
             3.5,
@@ -409,7 +416,12 @@ def main():
     finally:
         for object_id in object_ids:
             sc.doc.Objects.Delete(object_id, True)
-        sc.doc.Views.Redraw()
+        if getattr(sc, "doc", None) is not None:
+            sc.doc.Views.Redraw()
+        if headless_doc is not None:
+            headless_doc.Dispose()
+            sc.doc = None
+            rhino_printable_threads.sc.doc = None
 
 
 write_status("STARTED\nstage=main_entry\n")
