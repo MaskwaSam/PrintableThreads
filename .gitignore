@@ -3,3 +3,5 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 rhino/Output/
+# Local recovered CAD artifact; not part of the source or release package.
+rhino/Platform.3dm

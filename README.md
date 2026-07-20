@@ -40,6 +40,21 @@ The Rhino port uses the same 60-degree metric thread formulas, the same default 
 - `examples/M20x3_5_O2_profiles.csv`: profile point data.
 - `tests/README.md`: test split guidance for local CPython tests versus in-Rhino smoke tests.
 - `tests/test_printable_threads.py`: validation against the upstream Fusion XML and mesh-closure checks.
+- `x_quick_fastener/`: NURBS plug, receiver, and cutter for a four-pronged quarter-turn fastener.
+- `x_quick_fastener_printable/`: support-conscious NURBS fastener variants plus viewable `.3dm` and slicer-ready STL test artifacts.
+- `tests/test_x_quick_fastener.py` and `tests/test_printable_x_quick_fastener.py`: portable validation for both quick-fastener designs.
+
+## Quick Fastener Tools
+
+The two quick-fastener folders are independent of the metric-thread generator:
+
+- `x_quick_fastener/` provides the original four-pronged, 45-degree quarter-turn design.
+- `x_quick_fastener_printable/` provides the support-conscious default design and a separate 60-degree-from-vertical variant.
+
+Open `x_quick_fastener_printable/test_files/printable_x_quick_fastener_test_layout.3dm`
+to inspect the default plug, receiver, and cutter. Matching binary STL files
+are included for slicing. The 60-degree variant has portable Python validation;
+regenerate and inspect it in Rhino before relying on it for a mechanical fit.
 
 ## Script Organization
 
@@ -227,3 +242,9 @@ It creates a small pair/cutter set, verifies finished mesh and NURBS hex nuts an
 ## Notes
 
 Most generated Rhino objects are meshes, but `HexNut`, `NurbsHexNut`, `NurbsBolt`, `NurbsBoltThread`, and `NurbsBoltCutter` create Breps. Use `MeshBooleanDifference` for mesh cutters and regular `BooleanDifference` for NURBS cutter Breps. For 3D printing, start with a looser class such as O.2 or O.4 and adjust for your printer/material fit.
+
+## License
+
+Original PrintableThreads and quick-fastener code is released under the
+[MIT License](LICENSE). The vendored upstream projects retain their own MIT
+license copies and attribution; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
